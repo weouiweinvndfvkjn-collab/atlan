@@ -245,8 +245,8 @@ TEXTS = {
         ),
         "btn_req_ton": "Добавить/Изменить TON-Кошелёк",
         "btn_req_card": "Добавить карту/Номер телефона",
-        "reqs_wallet_prompt": "Отправьте TON-кошелёк — он должен начинаться на <b>UQ</b>:",
-        "reqs_wallet_bad": "TON-кошелёк должен начинаться на UQ. Попробуйте ещё раз:",
+        "reqs_wallet_prompt": "Отправьте TON-кошелёк:",
+        "reqs_wallet_bad": f"{em(E_CANCEL, '❌')} TON-Кошелёк Некорректный",
         "reqs_card_prompt": "Отправьте номер карты или телефона:",
         "reqs_card_bad": "Слишком длинный номер. Уложитесь в 100 символов.",
         "btn_to_reqs": "‹ К реквизитам",
@@ -526,8 +526,8 @@ TEXTS = {
         ),
         "btn_req_ton": "Add/Change TON wallet",
         "btn_req_card": "Add card/phone number",
-        "reqs_wallet_prompt": "Send your TON wallet — it must start with <b>UQ</b>:",
-        "reqs_wallet_bad": "The TON wallet must start with UQ. Try again:",
+        "reqs_wallet_prompt": "Send TON wallet:",
+        "reqs_wallet_bad": f"{em(E_CANCEL, '❌')} Incorrect TON wallet",
         "reqs_card_prompt": "Send a card or phone number:",
         "reqs_card_bad": "The number is too long. Keep it under 100 characters.",
         "btn_to_reqs": "‹ To details",
@@ -806,8 +806,8 @@ TEXTS = {
         ),
         "btn_req_ton": "添加/修改 TON 钱包",
         "btn_req_card": "添加银行卡/手机号",
-        "reqs_wallet_prompt": "请发送 TON 钱包——必须以 <b>UQ</b> 开头：",
-        "reqs_wallet_bad": "TON 钱包必须以 UQ 开头。请重试：",
+        "reqs_wallet_prompt": "发送 TON 钱包：",
+        "reqs_wallet_bad": f"{em(E_CANCEL, '❌')} TON 钱包不正确",
         "reqs_card_prompt": "请发送银行卡号或手机号：",
         "reqs_card_bad": "号码过长，请控制在 100 个字符以内。",
         "btn_to_reqs": "‹ 返回收款信息",
@@ -1068,8 +1068,8 @@ TEXTS = {
         ),
         "btn_req_ton": "TON 지갑 추가/변경",
         "btn_req_card": "카드/전화번호 추가",
-        "reqs_wallet_prompt": "TON 지갑을 보내주세요 — <b>UQ</b>로 시작해야 합니다:",
-        "reqs_wallet_bad": "TON 지갑은 UQ로 시작해야 합니다. 다시 시도하세요:",
+        "reqs_wallet_prompt": "TON 지갑을 보내세요:",
+        "reqs_wallet_bad": f"{em(E_CANCEL, '❌')} TON 지갑이 올바르지 않습니다",
         "reqs_card_prompt": "카드 번호 또는 전화번호를 보내주세요:",
         "reqs_card_bad": "번호가 너무 깁니다. 100자 이내로 입력하세요.",
         "btn_to_reqs": "‹ 결제 정보로",
@@ -2546,7 +2546,7 @@ async def after_reqs_saved(message: Message, state: FSMContext, lang: str) -> No
 async def reqs_wallet(message: Message, state: FSMContext) -> None:
     lang = get_lang(message)
     value = (message.text or "").strip()
-    if not value.startswith("UQ"):
+    if not (value.startswith("UQ") or value.startswith("EQ")):
         await safe_delete(message)
         await message.answer(t(lang, "reqs_wallet_bad"), reply_markup=reqs_prompt_kb(lang))
         return
