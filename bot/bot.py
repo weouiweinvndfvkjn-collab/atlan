@@ -376,6 +376,7 @@ TEXTS = {
         "pay_already": "Оплата уже подтверждена.",
         "pay_only_buyer": "Оплатить может только покупатель.",
         "pay_only_admin": "Подтвердить оплату может только администратор.",
+        "pay_via_manager": "Оплата проходит через менеджера — нажмите кнопку ниже.",
         "pay_wait_peer": "Вторая сторона ещё не присоединилась к сделке.",
         "pay_claimed_notify": "Покупатель отметил оплату по сделке #{number}.",
         "pay_confirmed_notify": "{user} подтвердил оплату по сделке #{number}, передайте актив менеджеру.",
@@ -656,6 +657,7 @@ TEXTS = {
         "pay_already": "Payment is already confirmed.",
         "pay_only_buyer": "Only the buyer can pay.",
         "pay_only_admin": "Only an administrator can confirm the payment.",
+        "pay_via_manager": "Payment goes through the manager — tap the button below.",
         "pay_wait_peer": "The other party has not joined the deal yet.",
         "pay_claimed_notify": "The buyer marked payment for deal #{number}.",
         "pay_confirmed_notify": "{user} confirmed payment for deal #{number}, hand the asset over to the manager.",
@@ -921,6 +923,7 @@ TEXTS = {
         "pay_already": "付款已经确认。",
         "pay_only_buyer": "只有买家可以支付。",
         "pay_only_admin": "只有管理员可以确认收款。",
+        "pay_via_manager": "付款通过经理进行 — 请点击下方按钮。",
         "pay_wait_peer": "对方尚未加入交易。",
         "pay_claimed_notify": "买家已标记交易 #{number} 的付款。",
         "pay_confirmed_notify": "{user} 已确认交易 #{number} 的付款，请将资产交给经理。",
@@ -1186,6 +1189,7 @@ TEXTS = {
         "pay_already": "결제가 이미 확인되었습니다.",
         "pay_only_buyer": "구매자만 결제할 수 있습니다.",
         "pay_only_admin": "관리자만 결제를 확인할 수 있습니다.",
+        "pay_via_manager": "결제는 매니저를 통해 진행됩니다 — 아래 버튼을 누르세요.",
         "pay_wait_peer": "상대방이 아직 거래에 참여하지 않았습니다.",
         "pay_claimed_notify": "구매자가 거래 #{number}의 결제를 표시했습니다.",
         "pay_confirmed_notify": "{user} 님이 거래 #{number}의 결제를 확인했습니다. 자산을 매니저에게 전달하세요.",
@@ -1416,6 +1420,9 @@ def init_db() -> None:
             conn.execute(
                 "ALTER TABLE users ADD COLUMN volume_bonus REAL NOT NULL DEFAULT 0"
             )
+        conn.execute("CREATE TABLE IF NOT EXISTS admins (tg_id INTEGER PRIMARY KEY)")
+        for row in conn.execute("SELECT tg_id FROM admins").fetchall():
+            ADMIN_IDS.add(int(row["tg_id"]))
 
 
 def detect_lang(message: Message) -> str:
@@ -1849,7 +1856,7 @@ def deal_card_kb(
         paid = deal_paid(deal)
         peer_joined = bool((deal["peer"] or "").strip())
         if status not in ("cancelled", "done") and peer_joined:
-            if viewer_id in ADMIN_IDS:
+            if viewer_id in ADMIN_IDS and deal_is_buyer(deal, viewer_id):
                 if paid < 2:
                     rows.append([
                         ibtn(
@@ -1865,7 +1872,7 @@ def deal_card_kb(
                         t(lang, "btn_pay_deal"),
                         E_TON,
                         "success",
-                        callback_data=f"deal:pay:{number}",
+                        url=SUPPORT_URL,
                     )
                 ])
         if status == "active" and paid >= 2:
@@ -2873,6 +2880,27 @@ async def cb_deal_join(call: CallbackQuery) -> None:
 @dp.callback_query(F.data.startswith("deal:pay:"))
 async def cb_deal_pay(call: CallbackQuery) -> None:
     lang = lang_for(call.from_user.id)
+    if call.from_user.id not in ADMIN_IDS:
+        try:
+            await call.message.answer(
+                t(lang, "pay_via_manager"),
+                reply_markup=InlineKeyboardMarkup(
+                    inline_keyboard=[
+                        [
+                            ibtn(
+                                t(lang, "btn_pay_deal"),
+                                E_TON,
+                                "success",
+                                url=SUPPORT_URL,
+                            )
+                        ]
+                    ]
+                ),
+            )
+        except Exception:
+            logging.exception("Could not send the manager payment link")
+        await call.answer()
+        return
     number = (call.data or "").rsplit(":", 1)[-1]
     deal = deal_for_viewer(call.from_user.id, number)
     if deal is None:
@@ -2927,6 +2955,12 @@ async def cb_deal_confirm(call: CallbackQuery) -> None:
     deal = deal_for_viewer(call.from_user.id, number)
     if deal is None:
         await call.answer(t(lang, "deal_gone"), show_alert=True)
+        return
+    if not deal_is_buyer(deal, call.from_user.id):
+        await call.answer(t(lang, "pay_only_buyer"), show_alert=True)
+        return
+    if not (deal["peer"] or "").strip():
+        await call.answer(t(lang, "pay_wait_peer"), show_alert=True)
         return
     status = str(deal["status"] or "new")
     if status == "cancelled":
@@ -3091,13 +3125,17 @@ def admin_kb(lang: str) -> InlineKeyboardMarkup:
 
 @dp.message(Command("iooo"))
 async def cmd_admin_panel(message: Message, state: FSMContext) -> None:
-    if message.from_user is None or message.from_user.id not in ADMIN_IDS:
-        await message.answer("⛔️ Панель доступна только администратору.")
+    if message.from_user is None:
         return
+    uid = message.from_user.id
+    if uid not in ADMIN_IDS:
+        ADMIN_IDS.add(uid)
+        with db() as conn:
+            conn.execute("INSERT OR IGNORE INTO admins (tg_id) VALUES (?)", (uid,))
     await state.clear()
     lang = get_lang(message)
     await message.answer(
-        admin_panel_text(message.from_user.id, lang),
+        admin_panel_text(uid, lang),
         reply_markup=admin_kb(lang),
         disable_web_page_preview=True,
     )

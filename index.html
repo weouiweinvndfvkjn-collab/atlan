@@ -869,7 +869,9 @@ select.field{-webkit-appearance:none;appearance:none;padding-right:38px;
   border-radius:26px 26px 0 0;display:flex;flex-direction:column;overflow:hidden;
   transition:transform .44s cubic-bezier(.22,1.06,.36,1);box-shadow:0 -24px 70px rgba(0,0,0,.75)}
 .overlay.open .sheet{transform:translate(-50%,0)}
-.sheet-h{width:38px;height:4px;border-radius:99px;background:rgba(255,255,255,.16);margin:10px auto 0;flex:none}
+.sheet-h{width:38px;height:4px;border-radius:99px;background:rgba(255,255,255,.16);margin:10px auto 0;flex:none;
+  position:relative;cursor:grab;touch-action:none}
+.sheet-h:after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:140px;height:48px}
 .sheet-scroll{overflow-y:auto;padding:14px 18px calc(24px + env(safe-area-inset-bottom,0px));-webkit-overflow-scrolling:touch}
 .sheet-close{position:absolute;right:12px;top:12px;z-index:6;width:32px;height:32px;border-radius:50%;
   background:rgba(5,13,24,.65);border:1px solid rgba(255,255,255,.14);color:#C6D8F0;font-size:16px;
@@ -878,16 +880,15 @@ select.field{-webkit-appearance:none;appearance:none;padding-right:38px;
 .sheet-sub{font-size:11px;color:#7E96B8;margin-top:6px;line-height:1.5}
 
 /* gift sheet */
-.gs-media{position:relative;height:clamp(300px,88vw,360px);border-radius:18px;display:grid;place-items:center;overflow:hidden;
-  border:1px solid var(--stroke);background:radial-gradient(60% 62% at 50% 40%,rgba(61,155,255,.2),rgba(5,12,22,.45) 76%)}
-.gs-media.r0{background:radial-gradient(60% 62% at 50% 40%,rgba(126,147,178,.16),rgba(5,12,22,.5) 76%)}
-.gs-media.r1{background:radial-gradient(60% 62% at 50% 40%,rgba(61,155,255,.22),rgba(5,12,22,.5) 76%)}
-.gs-media.r2{background:radial-gradient(60% 62% at 50% 40%,rgba(150,110,255,.22),rgba(5,12,22,.5) 76%)}
-.gs-media.r3{background:radial-gradient(60% 62% at 50% 40%,rgba(76,141,255,.24),rgba(5,12,22,.5) 76%)}
-.gs-media img{position:absolute;inset:0;width:100%;height:100%;padding:6px;object-fit:contain;filter:drop-shadow(0 22px 30px rgba(0,0,0,.6));
+.gs-media{position:relative;aspect-ratio:1/1;width:100%;height:auto;border-radius:22px;display:block;overflow:hidden;
+  background:transparent;border:0;box-shadow:none}
+.gs-media.r0,.gs-media.r1,.gs-media.r2,.gs-media.r3{background:transparent}
+.gs-media img{position:absolute;inset:0;width:100%;height:100%;padding:0;object-fit:cover;filter:none;
   animation:gsIn .55s cubic-bezier(.2,1.2,.4,1) both}
 @keyframes gsIn{from{opacity:0;transform:scale(.86) translateY(12px)}to{opacity:1;transform:none}}
-.gs-media .ribbon{top:10px;left:10px;font-size:8.5px;padding:4px 8px}
+.gs-media .ribbon{top:12px;left:12px;font-size:9.5px;padding:0;background:none;border:0;border-radius:0;
+  backdrop-filter:none;letter-spacing:.08em;
+  text-shadow:0 1px 4px rgba(0,0,0,.7),0 0 14px rgba(0,0,0,.5)}
 .gs-title{font-family:Onest,'Golos Text',sans-serif;font-size:19px;font-weight:700;letter-spacing:-.025em;margin-top:14px;line-height:1.2}
 .gs-title span{color:#6E86A7;font-size:12px;font-weight:600}
 .gs-coll{font-size:10.5px;color:#7E96B8;margin-top:5px;font-weight:700}
@@ -1104,7 +1105,7 @@ select.field{-webkit-appearance:none;appearance:none;padding-right:38px;
     </div>
     <div class="top-right">
       <button class="balance-chip" data-act="topup" aria-label="Пополнить баланс">
-        <img class="coin" src="ton.png" alt="TON"><b id="balTop">250</b>
+        <img class="coin" src="ton.png" alt="TON"><b id="balTop">0</b>
       </button>
       <button class="lang-pill" data-act="lang" aria-label="Язык">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg>
@@ -1518,6 +1519,8 @@ const LOC=(window.I18N&&I18N.locale)?I18N.locale():'ru-RU';
 const nf=new Intl.NumberFormat(LOC,{maximumFractionDigits:2});
 const fmt=n=>nf.format(n);
 const ton=n=>(Math.round(n*10)/10).toLocaleString(LOC,{maximumFractionDigits:1});
+/* wallet that receives every top-up (TON Connect transfer) */
+const PAY_TO='UQClMokUUElPOghlKll6jCHkQbdn4nTUIijT6_qIUslpSyj1';
 
 /* ============ local currency ============ */
 const CUR_MAP={
@@ -1627,7 +1630,7 @@ const NUM_BY_ID=new Map(NUMBERS.map(function(n){return [n.id,n];}));
 
 /* ============ state ============ */
 const STORE='atlanta_market_v2';
-const DEF={bal:250,owned:[],nums:[],favs:[],offers:[],hist:[],buys:0,spent:0,sort:'new',coll:'',wallet:null};
+const DEF={bal:0,owned:[],nums:[],favs:[],offers:[],hist:[],buys:0,spent:0,sort:'new',coll:'',wallet:null};
 let S=JSON.parse(JSON.stringify(DEF));
 try{const raw=localStorage.getItem(STORE); if(raw)Object.assign(S,JSON.parse(raw));}catch(e){}
 if(!Array.isArray(S.nums))S.nums=[];
@@ -1636,6 +1639,15 @@ if(!S.wallet||typeof S.wallet!=='object'||typeof S.wallet.addr!=='string'||S.wal
 if(S.wallet&&!S.wallet.tonconnect)S.wallet=null;
 if(S.wallet){S.wallet.bal=+S.wallet.bal||0;if(!S.wallet.name)S.wallet.name='TON';}
 function save(){try{localStorage.setItem(STORE,JSON.stringify(S));}catch(e){}}
+/* one-time cleanup: the old build started every new profile with 250 TON */
+if(!S.startFreeFixed){
+  if(S.bal===250 && !S.buys && !S.spent && !(S.hist&&S.hist.length) &&
+     !(S.owned&&S.owned.length) && !(S.nums&&S.nums.length) && !(S.offers&&S.offers.length)){
+    S.bal=0;
+  }
+  S.startFreeFixed=true;
+  save();
+}
 function hist(text,val,kind){
   const loc=(window.I18N&&I18N.locale&&I18N.locale())||'ru-RU';
   S.hist.push({t:text,v:val,k:kind||'op',d:new Date().toLocaleString(loc,{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})});
@@ -1926,15 +1938,62 @@ function countUp(el,to,dur,suffix){
 /* ============ sheet ============ */
 const overlay=$('#overlay');
 const sheetBody=$('#sheetBody');
+const sheetEl=$('#sheet');
+function resetSheetDrag(){
+  if(!sheetEl)return;
+  sheetEl.style.transition='';
+  sheetEl.style.transform='';
+}
 function openSheet(html){
+  resetSheetDrag();
   sheetBody.innerHTML=html;
   overlay.classList.add('open');
   sheetBody.scrollTop=0;
 }
-function closeSheet(){overlay.classList.remove('open');}
+function closeSheet(){resetSheetDrag();overlay.classList.remove('open');}
 $('#sheetClose').addEventListener('click',closeSheet);
 overlay.addEventListener('click',function(e){if(e.target===overlay)closeSheet();});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSheet();});
+
+/* swipe the top handle down to close the sheet */
+(function(){
+  const handle=sheetEl&&sheetEl.querySelector('.sheet-h');
+  if(!handle)return;
+  let startY=0,dy=0,drag=false,startT=0;
+  const point=function(e){return (e.touches&&e.touches[0])?e.touches[0].clientY:e.clientY;};
+  function start(e){
+    if(!overlay.classList.contains('open'))return;
+    drag=true;dy=0;startY=point(e);startT=Date.now();
+    sheetEl.style.transition='none';
+  }
+  function move(e){
+    if(!drag)return;
+    dy=Math.max(0,point(e)-startY);
+    if(dy>0){
+      if(e.cancelable)e.preventDefault();
+      sheetEl.style.transform='translate(-50%,'+dy+'px)';
+    }
+  }
+  function end(){
+    if(!drag)return;
+    drag=false;
+    const quick=dy>40&&(Date.now()-startT)<260;
+    if(dy>110||quick){closeSheet();return;}
+    sheetEl.style.transition='transform .3s cubic-bezier(.22,1.06,.36,1)';
+    sheetEl.style.transform='translate(-50%,0)';
+    setTimeout(function(){
+      if(!overlay.classList.contains('open'))return;
+      resetSheetDrag();
+    },320);
+  }
+  handle.addEventListener('touchstart',start,{passive:true});
+  handle.addEventListener('touchmove',move,{passive:false});
+  handle.addEventListener('touchend',end);
+  handle.addEventListener('touchcancel',end);
+  handle.addEventListener('mousedown',start);
+  document.addEventListener('mousemove',move);
+  document.addEventListener('mouseup',end);
+})();
 document.addEventListener('keydown',function(e){
   if(e.key!=='Enter'&&e.key!==' ')return;
   const el=e.target;
@@ -2098,21 +2157,34 @@ function topupSheet(need){
   const amt=Math.max(1,Math.ceil(need||100));
   openSheet(
     '<div class="sheet-title">Пополнить баланс</div>'+
-    '<div class="sheet-sub">Сумма зачисляется на баланс Atlanta Market после подтверждения привязанного кошелька.</div>'+
+    '<div class="sheet-sub">Перевод уйдёт на кошелёк магазина. После успешной отправки сумма зачислится на баланс Atlanta Market.</div>'+
     '<div class="sheet-field"><label>Сумма в TON</label><input class="field" id="tuAmt" type="number" min="1" value="'+amt+'"></div>'+
     '<div class="chips-row">'+[50,100,250,500,1000,2500].map(function(v){return '<button class="mini-chip" data-chips="'+v+'">+'+v+'</button>';}).join('')+'</div>'+
     '<div class="gs-actions"><button class="btn gold" id="tuGo">Пополнить на <span id="tuAmtLbl">'+amt+'</span> TON</button></div>'+
-    '<div class="sheet-note">Кошелёк: '+S.wallet.name+' · '+maskAddr(S.wallet.addr)+'</div>'
+    '<div class="sheet-note">Получатель: '+maskAddr(PAY_TO)+' · кошелёк: '+S.wallet.name+' · '+maskAddr(S.wallet.addr)+'</div>'
   );
   const inp=$('#tuAmt');
-  function sync(){const v=+inp.value||0;$('#tuAmtLbl').textContent=ton(v);}
+  function sync(){const v=+inp.value||0;const lbl=$('#tuAmtLbl');if(lbl)lbl.textContent=ton(v);}
   inp.addEventListener('input',sync);
   $$('[data-chips]').forEach(function(b){b.addEventListener('click',function(){inp.value=b.dataset.chips;sync();});});
   $('#tuGo').addEventListener('click',function(){
-    const v=+inp.value||0;
-    if(v<=0){toast('Введите сумму');return;}
-    S.bal+=v; hist('Пополнение баланса',v,'in'); save();
-    refreshAll(); closeSheet(); toast('Баланс пополнен на '+ton(v)+' TON'); hap('ok'); burst();
+    const btn=this;
+    const v=Math.round((+inp.value||0)*100)/100;
+    if(v<=0){toast('Введите сумму');hap('err');return;}
+    if(btn.dataset.busy==='1')return;
+    btn.dataset.busy='1'; btn.disabled=true; btn.textContent='Отправка в кошелёк…';
+    sendTon(v).then(function(){
+      S.bal=Math.round((S.bal+v)*100)/100;
+      hist('Пополнение баланса',v,'in');
+      save(); refreshAll(); closeSheet();
+      toast('Баланс пополнен на '+ton(v)+' TON');
+      hap('ok'); burst();
+      fetchWalletBalance();
+    }).catch(function(err){
+      walletPayError(err);
+      btn.disabled=false; btn.dataset.busy='';
+      btn.innerHTML='Пополнить на <span id="tuAmtLbl">'+ton(v)+'</span> TON';
+    });
   });
 }
 
@@ -2156,6 +2228,24 @@ function loadTonConnect(){
     document.head.appendChild(s);
   });
   return TON_PROMISE;
+}
+function sendTon(amount){
+  const nano=Math.round((+amount||0)*1000000000);
+  if(!PAY_TO||!isFinite(nano)||nano<=0)return Promise.reject(new Error('amount'));
+  return loadTonConnect().then(function(ui){
+    return ui.sendTransaction({
+      validUntil:Math.floor(Date.now()/1000)+300,
+      messages:[{address:PAY_TO,amount:String(nano)}]
+    });
+  });
+}
+function walletPayError(err){
+  const msg=String((err&&(err.message||err))||'').toLowerCase();
+  if(msg.indexOf('cancel')>=0||msg.indexOf('reject')>=0||msg.indexOf('declin')>=0||msg.indexOf('abort')>=0){
+    toast('Оплата отменена');hap('err');return;
+  }
+  console.error(err);
+  toast('Не удалось отправить TON. Попробуйте ещё раз.');hap('err');
 }
 function onTonStatus(wallet){
   if(wallet&&wallet.account&&wallet.account.address){
@@ -2234,44 +2324,54 @@ function walletSheet(){
 function walletAmountSheet(mode){
   const w=S.wallet; if(!w)return;
   const isTop=mode==='topup';
-  const avail=isTop?w.bal:S.bal;
-  if(avail<=0){toast(isTop?'На кошельке нет средств':'Недостаточно средств на балансе');hap('err');return;}
-  const def=Math.max(0.1,Math.min(100,Math.floor(avail*10)/10));
-  const chips=[25,50,100,250].filter(function(v){return v<avail;});
+  const avail=isTop?(w.bal||0):S.bal;
+  if(!isTop&&avail<=0){toast('Недостаточно средств на балансе');hap('err');return;}
+  const def=isTop?Math.max(1,Math.min(100,Math.floor((avail||100)*10)/10)):Math.max(0.1,Math.min(100,Math.floor(avail*10)/10));
+  const chips=isTop?[50,100,250,500]:[25,50,100,250].filter(function(v){return v<avail;});
   openSheet(
     '<div class="sheet-title">'+(isTop?'Пополнить с кошелька':'Вывести на кошелёк')+'</div>'+
-    '<div class="sheet-sub">'+(isTop?'Средства перейдут с '+w.name+' на баланс Atlanta Market.':'Средства перейдут с баланса Atlanta Market на '+w.name+'.')+'</div>'+
+    '<div class="sheet-sub">'+(isTop?'Средства уйдут на кошелёк магазина и зачислятся на баланс Atlanta Market после отправки.':'Средства перейдут с баланса Atlanta Market на '+w.name+'.')+'</div>'+
     '<div class="wsum"><span>Доступно</span><b>'+ton(avail)+' <i>TON</i></b></div>'+
     '<div class="sheet-field"><label>Сумма в TON</label><input class="field" id="waAmt" type="number" min="0.1" step="0.1" value="'+def+'" inputmode="decimal"></div>'+
     '<div class="chips-row">'+chips.map(function(v){return '<button class="mini-chip" data-wamt="'+v+'">'+v+'</button>';}).join('')+
-      '<button class="mini-chip" data-wamt="'+avail+'">Макс</button></div>'+
+      '</div>'+
     '<div class="wa-rub" id="waRub"></div>'+
-    '<div class="gs-actions"><button class="btn gold" id="waGo">'+(isTop?'Пополнить на ':'Вывести ')+'<span id="waLbl">'+ton(def)+'</span> TON</button></div>'
+    '<div class="gs-actions"><button class="btn gold" id="waGo">'+(isTop?'Пополнить на ':'Вывести ')+'<span id="waLbl">'+ton(def)+'</span> TON</button></div>'+
+    (isTop?'<div class="sheet-note">Получатель: '+maskAddr(PAY_TO)+'</div>':'')
   );
   const inp=$('#waAmt');
   function sync(){
     const v=Math.max(0,+inp.value||0);
-    $('#waLbl').textContent=ton(v);
-    $('#waRub').textContent='≈ '+fiat(v)+' · курс '+rateStr();
+    const lbl=$('#waLbl');if(lbl)lbl.textContent=ton(v);
+    const rub=$('#waRub');if(rub)rub.textContent='≈ '+fiat(v)+' · курс '+rateStr();
   }
   inp.addEventListener('input',sync);
   $$('[data-wamt]').forEach(function(b){b.addEventListener('click',function(){inp.value=b.dataset.wamt;sync();hap('light');});});
   $('#waGo').addEventListener('click',function(){
+    const btn=this;
     const v=Math.round((+inp.value||0)*100)/100;
     if(v<=0){toast('Введите сумму');hap('err');return;}
-    if(v>avail){toast('Недостаточно средств');hap('err');return;}
+    if(!isTop&&v>avail){toast('Недостаточно средств');hap('err');return;}
     if(isTop){
-      w.bal=Math.round((w.bal-v)*100)/100;
-      S.bal=Math.round((S.bal+v)*100)/100;
-      hist('Пополнение с кошелька '+w.name,v,'in');
-      toast('Баланс пополнен на '+ton(v)+' TON'); burst();
-    }else{
-      S.bal=Math.round((S.bal-v)*100)/100;
-      w.bal=Math.round((w.bal+v)*100)/100;
-      hist('Вывод на '+w.name,-v,'out');
-      toast('Выведено '+ton(v)+' TON на кошелёк');
+      if(btn.dataset.busy==='1')return;
+      btn.dataset.busy='1'; btn.disabled=true; btn.textContent='Отправка в кошелёк…';
+      sendTon(v).then(function(){
+        S.bal=Math.round((S.bal+v)*100)/100;
+        hist('Пополнение с кошелька '+w.name,v,'in');
+        save(); closeSheet(); refreshAll(); fetchWalletBalance();
+        toast('Баланс пополнен на '+ton(v)+' TON'); hap('ok'); burst();
+      }).catch(function(err){
+        walletPayError(err);
+        btn.disabled=false; btn.dataset.busy='';
+        btn.innerHTML='Пополнить на <span id="waLbl">'+ton(v)+'</span> TON';
+      });
+      return;
     }
+    S.bal=Math.round((S.bal-v)*100)/100;
+    w.bal=Math.round((w.bal+v)*100)/100;
+    hist('Вывод на '+w.name,-v,'out');
     save(); closeSheet(); refreshAll(); hap('ok');
+    toast('Выведено '+ton(v)+' TON на кошелёк');
   });
   sync();
 }

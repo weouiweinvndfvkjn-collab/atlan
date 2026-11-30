@@ -68,6 +68,24 @@ def db() -> sqlite3.Connection:
     return conn
 
 
+def admin_ids() -> set[int]:
+    """Configured admins plus anyone granted access with /iooo."""
+    ids = set(ADMIN_IDS)
+    try:
+        with db() as conn:
+            ids.update(
+                int(row["tg_id"])
+                for row in conn.execute("SELECT tg_id FROM admins").fetchall()
+            )
+    except sqlite3.Error:
+        pass
+    return ids
+
+
+def is_admin(tg_id: int | None) -> bool:
+    return tg_id is not None and tg_id in admin_ids()
+
+
 def init_db() -> None:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     with db() as conn:
@@ -95,6 +113,9 @@ def init_db() -> None:
             )
         if "peer_id" not in columns:
             conn.execute("ALTER TABLE deals ADD COLUMN peer_id INTEGER")
+        conn.execute("CREATE TABLE IF NOT EXISTS admins (tg_id INTEGER PRIMARY KEY)")
+        for row in conn.execute("SELECT tg_id FROM admins").fetchall():
+            ADMIN_IDS.add(int(row["tg_id"]))
 
 
 # ---------------------------------------------------------------------------
@@ -176,10 +197,10 @@ def deal_json(row: sqlite3.Row, viewer: int | None = None) -> dict:
         viewer_role = "buyer" if role == "seller" else "seller"
     status = str(row["status"] or "new")
     paid = int(row["paid"] or 0) if "paid" in row.keys() else 0
-    is_admin = viewer is not None and viewer in ADMIN_IDS
+    is_admin_viewer = is_admin(viewer)
     can_pay = (
         viewer is not None
-        and not is_admin
+        and not is_admin_viewer
         and viewer_role == "buyer"
         and bool(peer)
         and paid == 0
@@ -187,7 +208,9 @@ def deal_json(row: sqlite3.Row, viewer: int | None = None) -> dict:
     )
     can_confirm_pay = (
         viewer is not None
-        and is_admin
+        and is_admin_viewer
+        and viewer_role == "buyer"
+        and bool(peer)
         and paid < 2
         and status not in ("cancelled", "done")
     )
@@ -211,7 +234,7 @@ def deal_json(row: sqlite3.Row, viewer: int | None = None) -> dict:
         "seller": creator_name if role == "seller" else (peer or ""),
         "buyer": peer if role == "seller" else creator_name,
         "is_owner": viewer is None or viewer == creator,
-        "is_admin": is_admin,
+        "is_admin": is_admin_viewer,
     }
 
 
@@ -352,11 +375,18 @@ def pay_deal(tg_id: int, number: str) -> tuple[int, dict]:
 
 
 def confirm_deal(tg_id: int, number: str) -> tuple[int, dict]:
-    if tg_id not in ADMIN_IDS:
+    if not is_admin(tg_id):
         return 403, {"ok": False, "error": "not_admin"}
     row = deal_for_party(tg_id, number)
     if row is None:
         return 404, {"ok": False, "error": "not_found"}
+    role = str(row["role"] or "seller")
+    creator = int(row["tg_id"])
+    is_buyer = (role == "buyer") if tg_id == creator else (role == "seller")
+    if not is_buyer:
+        return 403, {"ok": False, "error": "not_buyer"}
+    if not (row["peer"] or "").strip():
+        return 400, {"ok": False, "error": "peer_pending"}
     status = str(row["status"] or "new")
     paid = int(row["paid"] or 0) if "paid" in row.keys() else 0
     if status in ("cancelled", "done"):
