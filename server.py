@@ -114,8 +114,36 @@ def init_db() -> None:
         if "peer_id" not in columns:
             conn.execute("ALTER TABLE deals ADD COLUMN peer_id INTEGER")
         conn.execute("CREATE TABLE IF NOT EXISTS admins (tg_id INTEGER PRIMARY KEY)")
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS logs ("
+            "log_id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER, username TEXT, "
+            "action TEXT NOT NULL, detail TEXT, created_at TEXT NOT NULL)"
+        )
+        conn.execute("CREATE INDEX IF NOT EXISTS logs_tg ON logs (tg_id)")
         for row in conn.execute("SELECT tg_id FROM admins").fetchall():
             ADMIN_IDS.add(int(row["tg_id"]))
+
+
+def log_action(tg_id: int | None, action: str, detail: str = "") -> None:
+    """Log a Mini App action into the shared log table."""
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    try:
+        with db() as conn:
+            row = conn.execute(
+                "SELECT username FROM users WHERE tg_id = ?", (tg_id,)
+            ).fetchone()
+            username = ((row["username"] if row else "") or "")[:64]
+            cur = conn.execute(
+                "INSERT INTO logs (tg_id, username, action, detail, created_at) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (tg_id, username, action, (detail or "")[:500], stamp),
+            )
+            if cur.lastrowid and cur.lastrowid % 1000 == 0:
+                conn.execute(
+                    "DELETE FROM logs WHERE log_id <= ?", (cur.lastrowid - 100000,)
+                )
+    except Exception as exc:  # never break the API because of logging
+        print(f"log_action failed: {exc}", file=sys.stderr)
 
 
 # ---------------------------------------------------------------------------
@@ -461,6 +489,7 @@ class Handler(SimpleHTTPRequestHandler):
             if viewer is None:
                 self.send_json(401, {"ok": False, "error": "unauthorized"})
                 return
+            log_action(viewer, "mini_app_deals", "")
             self.send_json(200, list_deals(viewer))
             return
         if path == "/api/me":
@@ -473,6 +502,7 @@ class Handler(SimpleHTTPRequestHandler):
             if viewer is None:
                 self.send_json(401, {"ok": False, "error": "unauthorized"})
                 return
+            log_action(viewer, "mini_app_open", "profile")
             self.send_json(200, me_payload(viewer, tg_user))
             return
         if path == "/":
@@ -496,14 +526,27 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if path == "/api/deals":
             status, payload = create_deal(viewer, body)
+            action = "mini_app_deal_created"
+            detail = f"#{payload.get('deal', {}).get('number', '')}"
         elif path == "/api/deals/cancel":
             status, payload = cancel_deal(viewer, str(body.get("number") or ""))
+            action = "mini_app_deal_cancelled"
+            detail = f"#{body.get('number', '')}"
         elif path == "/api/deals/pay":
             status, payload = pay_deal(viewer, str(body.get("number") or ""))
+            action = "mini_app_deal_paid"
+            detail = f"#{body.get('number', '')}"
         elif path == "/api/deals/confirm":
             status, payload = confirm_deal(viewer, str(body.get("number") or ""))
+            action = "mini_app_deal_confirmed"
+            detail = f"#{body.get('number', '')}"
         else:
             status, payload = 404, {"ok": False, "error": "not_found"}
+            action, detail = "", ""
+        if action:
+            if not payload.get("ok"):
+                detail += f" · error: {payload.get('error', '')}"
+            log_action(viewer, action, detail)
         self.send_json(status, payload)
 
 

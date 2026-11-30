@@ -24,7 +24,7 @@ from html import escape, unescape
 from pathlib import Path
 from urllib.parse import quote
 
-from aiogram import Bot, Dispatcher, F
+from aiogram import BaseMiddleware, Bot, Dispatcher, F
 from aiogram.client.default import DefaultBotProperties
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.enums import ParseMode
@@ -51,7 +51,9 @@ WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip()
 LOG_CHAT_ID_RAW = os.getenv("LOG_CHAT_ID", "").strip()
 CHANNEL_URL = os.getenv("CHANNEL_URL", "https://t.me/toncomics").strip()
 SUPPORT_URL = os.getenv("SUPPORT_URL", "https://t.me/AtlantaRelayer").strip()
-MARKET_BALANCE_URL = os.getenv("MARKET_BALANCE_URL", "").strip() or CHANNEL_URL
+MARKET_BALANCE_URL = (
+    os.getenv("MARKET_BALANCE_URL", "").strip() or WEBAPP_URL or CHANNEL_URL
+)
 DEALS_BALANCE_URL = os.getenv("DEALS_BALANCE_URL", "").strip() or SUPPORT_URL
 MARKET_HISTORY_URL = os.getenv("MARKET_HISTORY_URL", "").strip() or CHANNEL_URL
 BOT_URL = os.getenv("BOT_URL", "https://t.me/alsklaskalkbot").strip()
@@ -380,6 +382,8 @@ TEXTS = {
         "pay_wait_peer": "Вторая сторона ещё не присоединилась к сделке.",
         "pay_claimed_notify": "Покупатель отметил оплату по сделке #{number}.",
         "pay_confirmed_notify": "{user} подтвердил оплату по сделке #{number}, передайте актив менеджеру.",
+        "deal_done_notify": "✅ Сделка #{number} завершена\n💰 +{amount} TON зачислено на баланс маркета.",
+        "deal_done_notify_buyer": "✅ Сделка #{number} завершена\nСпасибо за сделку!",
         "share_text": "Присоединяйтесь к OTC-сделке #{number}",
         "deal_intro": (
             f"{em(E_SHIELD, '🛡')} <b>Создать сделку</b>\n\n"
@@ -661,6 +665,8 @@ TEXTS = {
         "pay_wait_peer": "The other party has not joined the deal yet.",
         "pay_claimed_notify": "The buyer marked payment for deal #{number}.",
         "pay_confirmed_notify": "{user} confirmed payment for deal #{number}, hand the asset over to the manager.",
+        "deal_done_notify": "✅ Deal #{number} completed\n💰 +{amount} TON credited to your marketplace balance.",
+        "deal_done_notify_buyer": "✅ Deal #{number} completed\nThanks for the deal!",
         "share_text": "Join the OTC deal #{number}",
         "deal_intro": (
             f"{em(E_SHIELD, '🛡')} <b>Create a deal</b>\n\n"
@@ -927,6 +933,8 @@ TEXTS = {
         "pay_wait_peer": "对方尚未加入交易。",
         "pay_claimed_notify": "买家已标记交易 #{number} 的付款。",
         "pay_confirmed_notify": "{user} 已确认交易 #{number} 的付款，请将资产交给经理。",
+        "deal_done_notify": "✅ 交易 #{number} 已完成\n💰 +{amount} TON 已存入您的市场余额。",
+        "deal_done_notify_buyer": "✅ 交易 #{number} 已完成\n感谢您的交易！",
         "share_text": "加入 OTC 交易 #{number}",
         "deal_intro": (
             f"{em(E_SHIELD, '🛡')} <b>创建交易</b>\n\n"
@@ -1193,6 +1201,8 @@ TEXTS = {
         "pay_wait_peer": "상대방이 아직 거래에 참여하지 않았습니다.",
         "pay_claimed_notify": "구매자가 거래 #{number}의 결제를 표시했습니다.",
         "pay_confirmed_notify": "{user} 님이 거래 #{number}의 결제를 확인했습니다. 자산을 매니저에게 전달하세요.",
+        "deal_done_notify": "✅ 거래 #{number} 완료\n💰 +{amount} TON이 마켓 잔액에 입금되었습니다.",
+        "deal_done_notify_buyer": "✅ 거래 #{number} 완료\n거래해 주셔서 감사합니다!",
         "share_text": "OTC 거래 #{number}에 참여하세요",
         "deal_intro": (
             f"{em(E_SHIELD, '🛡')} <b>거래 만들기</b>\n\n"
@@ -1369,7 +1379,7 @@ def welcome_text(lang: str) -> str:
 # ---------------------------------------------------------------------------
 
 def db() -> sqlite3.Connection:
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=10)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -1421,8 +1431,100 @@ def init_db() -> None:
                 "ALTER TABLE users ADD COLUMN volume_bonus REAL NOT NULL DEFAULT 0"
             )
         conn.execute("CREATE TABLE IF NOT EXISTS admins (tg_id INTEGER PRIMARY KEY)")
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS logs ("
+            "log_id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER, username TEXT, "
+            "action TEXT NOT NULL, detail TEXT, created_at TEXT NOT NULL)"
+        )
+        conn.execute("CREATE INDEX IF NOT EXISTS logs_tg ON logs (tg_id)")
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS blocked ("
+            "tg_id INTEGER PRIMARY KEY, username TEXT, reason TEXT, "
+            "created_at TEXT NOT NULL)"
+        )
         for row in conn.execute("SELECT tg_id FROM admins").fetchall():
             ADMIN_IDS.add(int(row["tg_id"]))
+
+
+def utc_stamp() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def log_action(
+    tg_id: int | None,
+    action: str,
+    detail: str = "",
+    username: str = "",
+) -> None:
+    """Write one user action to the logs table and to the console."""
+    safe_detail = (detail or "").strip()[:500]
+    safe_username = (username or "").strip()[:64]
+    try:
+        with db() as conn:
+            cur = conn.execute(
+                "INSERT INTO logs (tg_id, username, action, detail, created_at) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (tg_id, safe_username, action, safe_detail, utc_stamp()),
+            )
+            if cur.lastrowid and cur.lastrowid % 1000 == 0:
+                conn.execute(
+                    "DELETE FROM logs WHERE log_id <= ?", (cur.lastrowid - 100000,)
+                )
+    except Exception:
+        logging.exception("Could not write the action log")
+    logging.info(
+        "ACTION %s @%s %s %s",
+        tg_id if tg_id is not None else "-",
+        safe_username or "-",
+        action,
+        safe_detail,
+    )
+
+
+def is_blocked(tg_id: int | None) -> bool:
+    if not tg_id:
+        return False
+    try:
+        with db() as conn:
+            row = conn.execute(
+                "SELECT 1 FROM blocked WHERE tg_id = ?", (tg_id,)
+            ).fetchone()
+        return row is not None
+    except Exception:
+        logging.exception("Could not read the block list")
+        return False
+
+
+def resolve_tg_id(raw: str) -> int | None:
+    """Accept a numeric Telegram ID or an @username known to the bot."""
+    value = (raw or "").strip().lstrip("#")
+    if value.isdigit():
+        return int(value)
+    if value.startswith("@"):
+        with db() as conn:
+            row = conn.execute(
+                "SELECT tg_id FROM users WHERE username = ? COLLATE NOCASE",
+                (value[1:],),
+            ).fetchone()
+        return int(row["tg_id"]) if row is not None else None
+    return None
+
+
+def block_user(tg_id: int, username: str = "", reason: str = "") -> None:
+    with db() as conn:
+        conn.execute(
+            "INSERT INTO blocked (tg_id, username, reason, created_at) "
+            "VALUES (?, ?, ?, ?) "
+            "ON CONFLICT(tg_id) DO UPDATE SET username = excluded.username, "
+            "reason = excluded.reason",
+            (tg_id, username[:64], reason[:200], utc_stamp()),
+        )
+
+
+def unblock_user(tg_id: int) -> bool:
+    with db() as conn:
+        cur = conn.execute("DELETE FROM blocked WHERE tg_id = ?", (tg_id,))
+    return cur.rowcount > 0
 
 
 def detect_lang(message: Message) -> str:
@@ -1672,6 +1774,19 @@ def market_button(lang: str) -> InlineKeyboardButton:
     return ibtn(label, E_MARKET, "success", url=CHANNEL_URL)
 
 
+def market_link_button(
+    lang: str,
+    key: str,
+    icon: str,
+    style: str = "success",
+) -> InlineKeyboardButton:
+    """Open the market: as a Mini App in Telegram, as a plain link elsewhere."""
+    label = t(lang, key)
+    if WEBAPP_URL.startswith("https://"):
+        return ibtn(label, icon, style, web_app=WebAppInfo(url=WEBAPP_URL))
+    return ibtn(label, icon, style, url=MARKET_BALANCE_URL)
+
+
 def main_kb(lang: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [market_button(lang)],
@@ -1711,7 +1826,7 @@ def balance_kb(lang: str) -> InlineKeyboardMarkup:
 
 def withdraw_kb(lang: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
-        [ibtn(t(lang, "btn_market_balance"), E_MARKET_BALANCE, "success", url=MARKET_BALANCE_URL)],
+        [market_link_button(lang, "btn_market_balance", E_MARKET_BALANCE)],
         [ibtn(t(lang, "btn_deals_support"), E_SUPPORT, "success", url=DEALS_BALANCE_URL)],
         [ibtn(t(lang, "btn_balance"), E_BACK, "danger", callback_data="balance:show")],
     ])
@@ -2555,6 +2670,12 @@ async def reqs_wallet(message: Message, state: FSMContext) -> None:
             "UPDATE users SET ton_wallet = ? WHERE tg_id = ?",
             (value, message.from_user.id),
         )
+    log_action(
+        message.from_user.id,
+        "wallet_saved",
+        value,
+        message.from_user.username or "",
+    )
     await drop_step(state, message.bot, message.chat.id, message)
     await state.update_data(saved=value)
     await after_reqs_saved(message, state, lang)
@@ -2577,6 +2698,12 @@ async def reqs_card(message: Message, state: FSMContext) -> None:
             "UPDATE users SET card = ? WHERE tg_id = ?",
             (value, message.from_user.id),
         )
+    log_action(
+        message.from_user.id,
+        "card_saved",
+        mask_card(value),
+        message.from_user.username or "",
+    )
     await drop_step(state, message.bot, message.chat.id, message)
     await state.update_data(saved=value)
     await after_reqs_saved(message, state, lang)
@@ -2720,6 +2847,12 @@ async def deal_item(message: Message, state: FSMContext, bot: Bot) -> None:
         )
 
     await state.clear()
+    log_action(
+        message.from_user.id,
+        "deal_created",
+        f"#{number} · {amount:g} {currency} · {item_type} · {role}",
+        message.from_user.username or "",
+    )
 
     user = message.from_user
     user_line = (
@@ -2928,6 +3061,12 @@ async def cb_deal_pay(call: CallbackQuery) -> None:
         return
     with db() as conn:
         conn.execute("UPDATE deals SET paid = 1 WHERE deal_id = ?", (deal["deal_id"],))
+    log_action(
+        call.from_user.id,
+        "deal_paid_claimed",
+        f"#{number} · {fmt_ton(float(deal['amount'] or 0))} TON",
+        call.from_user.username or "",
+    )
     deal = deal_by_number(number)
     await call.answer(t(lang, "pay_claimed"), show_alert=True)
     await refresh_deal_card(call, lang, deal, call.from_user.id)
@@ -2974,6 +3113,12 @@ async def cb_deal_confirm(call: CallbackQuery) -> None:
         return
     with db() as conn:
         conn.execute("UPDATE deals SET paid = 2 WHERE deal_id = ?", (deal["deal_id"],))
+    log_action(
+        call.from_user.id,
+        "deal_payment_confirmed",
+        f"#{number} · {fmt_ton(float(deal['amount'] or 0))} TON",
+        call.from_user.username or "",
+    )
     deal = deal_by_number(number)
     await call.answer(t(lang, "pay_confirmed"), show_alert=True)
     await refresh_deal_card(call, lang, deal, call.from_user.id)
@@ -3107,6 +3252,13 @@ def admin_panel_text(tg_id: int, lang: str) -> str:
         "",
         "<i>Добавление сделки создаёт завершённую сделку в вашем профиле: "
         "увеличиваются «Успешные сделки» и «Объём сделок».</i>",
+        "",
+        "<b>Команды</b>",
+        "<code>/b 123456789</code> — заблокировать пользователя",
+        "<code>/unb 123456789</code> — разблокировать",
+        "<code>/blocked</code> — список блокировок",
+        "<code>/logs</code> — последние действия пользователей",
+        "<code>/df 12345</code> — завершить сделку и зачислить деньги продавцу",
     ])
 
 
@@ -3304,6 +3456,323 @@ async def fallback_text(message: Message, state: FSMContext) -> None:
             [ibtn(t(lang, "btn_menu"), E_BACK, "danger", callback_data="menu:main")],
         ]),
     )
+
+
+# ---------------------------------------------------------------------------
+# admin tools: blocking, action log, /df
+# ---------------------------------------------------------------------------
+
+def deal_seller_id(deal: sqlite3.Row) -> int | None:
+    """Telegram ID of the seller side of the deal."""
+    creator = int(deal["tg_id"])
+    role = str(deal["role"] or "seller")
+    if role == "seller":
+        return creator
+    return deal_peer_id(deal)
+
+
+def finalize_deal(deal: sqlite3.Row) -> tuple[str, int | None, float]:
+    """Complete a deal and credit the seller's marketplace balance.
+
+    Returns (result, seller_id, amount) where result is one of
+    'done', 'already', 'cancelled' or 'no_seller'.
+    """
+    amount = float(deal["amount"] or 0)
+    seller = deal_seller_id(deal)
+    if seller is None:
+        return "no_seller", None, amount
+    with db() as conn:
+        cur = conn.execute(
+            "UPDATE deals SET status = 'done', paid = 2 "
+            "WHERE deal_id = ? AND status NOT IN ('done', 'cancelled')",
+            (deal["deal_id"],),
+        )
+        if cur.rowcount != 1:
+            fresh = conn.execute(
+                "SELECT status FROM deals WHERE deal_id = ?", (deal["deal_id"],)
+            ).fetchone()
+            if fresh is not None and str(fresh["status"] or "") == "cancelled":
+                return "cancelled", seller, amount
+            return "already", seller, amount
+        credit = conn.execute(
+            "UPDATE users SET balance = COALESCE(balance, 0) + ?, "
+            "earned = COALESCE(earned, 0) + ? WHERE tg_id = ?",
+            (amount, amount, seller),
+        )
+        if credit.rowcount == 0:
+            conn.execute(
+                "INSERT INTO users (tg_id, username, full_name, lang, balance, earned) "
+                "VALUES (?, '', '', 'ru', ?, ?)",
+                (seller, amount, amount),
+            )
+    return "done", seller, amount
+
+
+def _log_chunks(lines: list[str], limit: int = 3800) -> list[str]:
+    chunks: list[str] = []
+    buf = ""
+    for line in lines:
+        if buf and len(buf) + len(line) + 1 > limit:
+            chunks.append(buf)
+            buf = ""
+        buf += line + "\n"
+    if buf:
+        chunks.append(buf)
+    return chunks
+
+
+@dp.message(Command("b", "block"))
+async def cmd_block(message: Message) -> None:
+    if message.from_user is None or message.from_user.id not in ADMIN_IDS:
+        return
+    parts = (message.text or "").split(maxsplit=1)
+    target = resolve_tg_id(parts[1]) if len(parts) > 1 else None
+    if target is None:
+        await message.answer(
+            "Использование: <code>/b 123456789</code> или <code>/b @username</code>"
+        )
+        return
+    if target in ADMIN_IDS:
+        await message.answer("Администратора заблокировать нельзя.")
+        return
+    row = user_row(target)
+    username = ((row["username"] if row else "") or "").strip()
+    block_user(target, username, f"blocked by {message.from_user.id}")
+    log_action(
+        message.from_user.id,
+        "admin_block",
+        f"ID {target}" + (f" @{username}" if username else ""),
+        message.from_user.username or "",
+    )
+    who = f" @{escape(username)}" if username else ""
+    await message.answer(
+        f"🚫 Пользователь <code>{target}</code>{who} заблокирован.\n"
+        "Бот полностью игнорирует его сообщения и нажатия кнопок."
+    )
+
+
+@dp.message(Command("unb", "unblock"))
+async def cmd_unblock(message: Message) -> None:
+    if message.from_user is None or message.from_user.id not in ADMIN_IDS:
+        return
+    parts = (message.text or "").split(maxsplit=1)
+    target = resolve_tg_id(parts[1]) if len(parts) > 1 else None
+    if target is None:
+        await message.answer(
+            "Использование: <code>/unb 123456789</code> или <code>/unb @username</code>"
+        )
+        return
+    removed = unblock_user(target)
+    log_action(
+        message.from_user.id,
+        "admin_unblock",
+        f"ID {target}",
+        message.from_user.username or "",
+    )
+    await message.answer(
+        f"✅ Пользователь <code>{target}</code> разблокирован."
+        if removed
+        else f"Пользователь <code>{target}</code> не был заблокирован."
+    )
+
+
+@dp.message(Command("blocked", "blocklist"))
+async def cmd_blocked(message: Message) -> None:
+    if message.from_user is None or message.from_user.id not in ADMIN_IDS:
+        return
+    with db() as conn:
+        rows = conn.execute(
+            "SELECT * FROM blocked ORDER BY created_at DESC LIMIT 100"
+        ).fetchall()
+    if not rows:
+        await message.answer("Список блокировок пуст.")
+        return
+    lines = [f"🚫 <b>Заблокированные</b> ({len(rows)}):", ""]
+    for row in rows:
+        username = ((row["username"] or "") or "").strip()
+        who = f" @{escape(username)}" if username else ""
+        lines.append(
+            f"<code>{row['tg_id']}</code>{who} · <i>{escape(str(row['created_at'] or ''))}</i>"
+        )
+    for chunk in _log_chunks(lines):
+        await message.answer(chunk, disable_web_page_preview=True)
+
+
+@dp.message(Command("logs"))
+async def cmd_logs(message: Message) -> None:
+    if message.from_user is None or message.from_user.id not in ADMIN_IDS:
+        return
+    parts = (message.text or "").split(maxsplit=1)
+    arg = parts[1].strip() if len(parts) > 1 else ""
+    limit = 25
+    tg_filter: int | None = None
+    if arg:
+        if arg.startswith("@"):
+            tg_filter = resolve_tg_id(arg)
+            if tg_filter is None:
+                await message.answer("Пользователь с таким username не найден в базе бота.")
+                return
+        elif arg.lstrip("#").isdigit():
+            digits = arg.lstrip("#")
+            if len(digits) <= 4:
+                limit = max(1, min(int(digits), 100))
+            else:
+                tg_filter = int(digits)
+        else:
+            await message.answer(
+                "Использование: <code>/logs</code>, <code>/logs 50</code>, "
+                "<code>/logs 8579174895</code> или <code>/logs @username</code>"
+            )
+            return
+    with db() as conn:
+        if tg_filter is None:
+            rows = conn.execute(
+                "SELECT * FROM logs ORDER BY log_id DESC LIMIT ?", (limit,)
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM logs WHERE tg_id = ? ORDER BY log_id DESC LIMIT ?",
+                (tg_filter, limit),
+            ).fetchall()
+    if not rows:
+        await message.answer("Журнал пока пуст.")
+        return
+    title = "📜 <b>Последние действия</b>"
+    if tg_filter is not None:
+        title += f" · <code>{tg_filter}</code>"
+    lines = [title, ""]
+    for row in rows:
+        when = str(row["created_at"] or "")[5:19]
+        username = ((row["username"] or "") or "").strip()
+        who = f"<code>{row['tg_id']}</code>" + (f" @{escape(username)}" if username else "")
+        action = escape(str(row["action"] or ""))
+        detail = escape(str(row["detail"] or ""))
+        lines.append(f"<code>{when}</code> {who}\n   <b>{action}</b> {detail}".rstrip())
+    for chunk in _log_chunks(lines):
+        await message.answer(chunk, disable_web_page_preview=True)
+
+
+@dp.message(Command("df"))
+async def cmd_finish_deal(message: Message, state: FSMContext) -> None:
+    if message.from_user is None:
+        return
+    if message.from_user.id not in ADMIN_IDS:
+        await message.answer("Нет доступа.")
+        return
+    parts = (message.text or "").split(maxsplit=1)
+    number = parts[1].strip().lstrip("#").strip() if len(parts) > 1 else ""
+    if not number.isdigit():
+        await message.answer(
+            "Использование: <code>/df 12345</code> — номер сделки без решётки."
+        )
+        return
+    deal = deal_by_number(number)
+    if deal is None:
+        await message.answer(f"Сделка #{number} не найдена.")
+        return
+    result, seller, amount = finalize_deal(deal)
+    if result == "cancelled":
+        await message.answer(f"Сделка #{number} отменена и не может быть завершена.")
+        return
+    if result == "already":
+        await message.answer(f"Сделка #{number} уже завершена.")
+        return
+    if result == "no_seller" or seller is None:
+        await message.answer(
+            f"У сделки #{number} ещё нет второй стороны — продавца не определить."
+        )
+        return
+    await state.clear()
+    log_action(
+        message.from_user.id,
+        "deal_finished",
+        f"#{number} → продавец {seller} · +{amount:g} TON",
+        message.from_user.username or "",
+    )
+    await message.answer(
+        f"✅ <b>Сделка #{number} завершена</b>\n"
+        f"💰 {fmt_ton(amount)} TON зачислено продавцу "
+        f"{deal_party(seller)} · <code>{seller}</code>",
+        disable_web_page_preview=True,
+    )
+    for target in {int(deal["tg_id"]), deal_peer_id(deal)} - {None}:
+        try:
+            target_lang = lang_for(int(target))
+            key = "deal_done_notify" if int(target) == seller else "deal_done_notify_buyer"
+            text = t(target_lang, key).format(number=number, amount=fmt_ton(amount))
+            await message.bot.send_message(int(target), text)
+        except Exception:
+            logging.exception("Could not notify a deal participant about /df")
+    if LOG_CHAT_ID:
+        try:
+            await message.bot.send_message(
+                LOG_CHAT_ID,
+                f"✅ /df #{number} · {fmt_ton(amount)} TON → продавец <code>{seller}</code>",
+            )
+        except Exception:
+            logging.exception("Could not notify the log chat about /df")
+
+
+# ---------------------------------------------------------------------------
+# global middleware: action logging + blocking
+# ---------------------------------------------------------------------------
+
+def _short_event(event: object) -> str:
+    if isinstance(event, CallbackQuery):
+        return (event.data or "")[:300]
+    if isinstance(event, Message):
+        text = (event.text or "").strip()
+        if text:
+            return text[:300]
+        return (event.content_type or "unknown")[:300]
+    return type(event).__name__
+
+
+def _describe_message(message: Message) -> tuple[str, str]:
+    chat = message.chat
+    where = ""
+    if chat is not None and str(getattr(chat, "type", "private")) != "private":
+        where = f" [{str(getattr(chat, 'type', 'group'))}: {chat.title or chat.id}]"
+    text = (message.text or "").strip()
+    if text.startswith("/"):
+        head, _, rest = text.partition(" ")
+        command = head.split("@", 1)[0]
+        detail = command + ((" " + rest.strip()) if rest.strip() else "")
+        return "command", (detail + where)[:300]
+    if text:
+        return "message", (text[:300] + where)[:500]
+    content_type = message.content_type or "unknown"
+    return f"message:{content_type}", where[:300]
+
+
+class AccessMiddleware(BaseMiddleware):
+    """Logs every user action and silently drops blocked users."""
+
+    async def __call__(self, handler, event, data):
+        user = getattr(event, "from_user", None)
+        uid = getattr(user, "id", None)
+        username = (getattr(user, "username", "") or "")
+
+        if uid and uid not in ADMIN_IDS and is_blocked(uid):
+            log_action(uid, "blocked_attempt", _short_event(event), username)
+            if isinstance(event, CallbackQuery):
+                try:
+                    await event.answer()
+                except Exception:
+                    pass
+            return None
+
+        if isinstance(event, CallbackQuery):
+            log_action(uid, "button", (event.data or "")[:300], username)
+        elif isinstance(event, Message):
+            action, detail = _describe_message(event)
+            log_action(uid, action, detail, username)
+
+        return await handler(event, data)
+
+
+dp.message.outer_middleware(AccessMiddleware())
+dp.callback_query.outer_middleware(AccessMiddleware())
 
 
 # ---------------------------------------------------------------------------
