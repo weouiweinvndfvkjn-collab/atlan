@@ -2232,6 +2232,12 @@ async def open_deal_link(message: Message, lang: str, token: str) -> None:
         return
     viewer = message.from_user.id if message.from_user else 0
     number = str(deal["number"])
+    log_action(
+        viewer,
+        "deal_link_opened",
+        f"#{number}",
+        (message.from_user.username if message.from_user else "") or "",
+    )
     if str(deal["status"] or "new") == "cancelled":
         await send_deal_photo(
             message,
@@ -2992,6 +2998,7 @@ async def cb_deal_join(call: CallbackQuery) -> None:
             "UPDATE deals SET peer = ?, peer_id = ?, status = 'active' WHERE number = ?",
             (peer, viewer, number),
         )
+    log_action(viewer, "deal_joined", f"#{number}", call.from_user.username or "")
     deal = deal_by_number(number)
     await send_deal_photo(
         call.message,
