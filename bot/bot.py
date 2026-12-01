@@ -28,7 +28,7 @@ from aiogram import BaseMiddleware, Bot, Dispatcher, F
 from aiogram.client.default import DefaultBotProperties
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.enums import ParseMode
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter
 from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -84,6 +84,17 @@ if LOG_CHAT_ID_RAW:
         LOG_CHAT_ID = int(LOG_CHAT_ID_RAW)
     except ValueError as exc:
         raise SystemExit("LOG_CHAT_ID must be a numeric Telegram chat ID.") from exc
+
+# Chat that receives the live stream of user actions (defaults to LOG_CHAT_ID).
+ACTION_LOG_CHAT_ID_RAW = os.getenv("LOG_ACTIONS_CHAT_ID", "").strip()
+ACTION_LOG_CHAT_ID: int | None = LOG_CHAT_ID
+if ACTION_LOG_CHAT_ID_RAW:
+    try:
+        ACTION_LOG_CHAT_ID = int(ACTION_LOG_CHAT_ID_RAW)
+    except ValueError as exc:
+        raise SystemExit(
+            "LOG_ACTIONS_CHAT_ID must be a numeric Telegram chat ID."
+        ) from exc
 
 DB_PATH = BASE / "atlanta.sqlite3"
 LOGO = BASE / "logo.png"
@@ -1431,6 +1442,9 @@ def init_db() -> None:
                 "ALTER TABLE users ADD COLUMN volume_bonus REAL NOT NULL DEFAULT 0"
             )
         conn.execute("CREATE TABLE IF NOT EXISTS admins (tg_id INTEGER PRIMARY KEY)")
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)"
+        )
         conn.execute(
             "CREATE TABLE IF NOT EXISTS logs ("
             "log_id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER, username TEXT, "
@@ -3783,6 +3797,126 @@ dp.callback_query.outer_middleware(AccessMiddleware())
 
 
 # ---------------------------------------------------------------------------
+# live action feed to the log chat
+# ---------------------------------------------------------------------------
+
+ACTION_ICONS = {
+    "command": "⌨️",
+    "button": "🔘",
+    "blocked_attempt": "🚫",
+    "admin_block": "🚫",
+    "admin_unblock": "✅",
+    "deal_created": "🤝",
+    "deal_joined": "🤝",
+    "deal_link_opened": "🔗",
+    "deal_paid_claimed": "💰",
+    "deal_payment_confirmed": "✅",
+    "deal_finished": "🏁",
+    "wallet_saved": "👛",
+    "card_saved": "💳",
+}
+
+
+def _action_icon(action: str) -> str:
+    if action in ACTION_ICONS:
+        return ACTION_ICONS[action]
+    if action.startswith("mini_app"):
+        return "📱"
+    if action.startswith("message"):
+        return "💬"
+    return "⚡"
+
+
+def _action_line(row: sqlite3.Row) -> str:
+    created = str(row["created_at"] or "")
+    stamp = created[11:19] if len(created) >= 19 else created
+    tg_id = row["tg_id"]
+    username = ((row["username"] or "") or "").strip()
+    if tg_id:
+        try:
+            uid = int(tg_id)
+        except (TypeError, ValueError):
+            uid = 0
+        name = f"@{escape(username)}" if username else f"ID {uid or tg_id}"
+        who = f'<a href="tg://user?id={uid}">{name}</a>' if uid else escape(name)
+    else:
+        who = "—"
+    action = str(row["action"] or "")
+    detail = escape(str(row["detail"] or ""))
+    line = f"<code>{stamp}</code> {who} · {_action_icon(action)} <b>{escape(action)}</b>"
+    if detail:
+        line += "\n   " + detail
+    return line
+
+
+def _action_batches(rows, limit: int = 3800) -> list[str]:
+    header = "📜 <b>Atlanta · журнал действий</b>\n"
+    batches: list[str] = []
+    buf = header
+    for row in rows:
+        line = _action_line(row) + "\n"
+        if len(buf) + len(line) > limit:
+            batches.append(buf)
+            buf = header
+        buf += line
+    if buf.strip():
+        batches.append(buf)
+    return batches
+
+
+async def forward_actions(bot: Bot, chat_id: int) -> None:
+    """Stream every new log row to the admin chat in small batches."""
+    key = "actions_sent_id"
+    with db() as conn:
+        saved = conn.execute(
+            "SELECT value FROM meta WHERE key = ?", (key,)
+        ).fetchone()
+        if saved is None:
+            max_row = conn.execute(
+                "SELECT COALESCE(MAX(log_id), 0) AS m FROM logs"
+            ).fetchone()
+            last_id = int(max_row["m"] or 0)
+            conn.execute(
+                "INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",
+                (key, str(last_id)),
+            )
+        else:
+            last_id = int(saved["value"] or 0)
+    while True:
+        try:
+            with db() as conn:
+                rows = conn.execute(
+                    "SELECT * FROM logs WHERE log_id > ? ORDER BY log_id LIMIT 80",
+                    (last_id,),
+                ).fetchall()
+            if not rows:
+                await asyncio.sleep(2)
+                continue
+            for batch in _action_batches(rows):
+                try:
+                    await bot.send_message(
+                        chat_id, batch, disable_web_page_preview=True
+                    )
+                except TelegramRetryAfter as exc:
+                    await asyncio.sleep(exc.retry_after + 1)
+                    await bot.send_message(
+                        chat_id, batch, disable_web_page_preview=True
+                    )
+            last_id = int(rows[-1]["log_id"])
+            with db() as conn:
+                conn.execute(
+                    "INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",
+                    (key, str(last_id)),
+                )
+            await asyncio.sleep(1)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logging.exception("Action log forwarder failed")
+            await asyncio.sleep(5)
+
+
+# ---------------------------------------------------------------------------
 # entry point
 # ---------------------------------------------------------------------------
 
@@ -3798,6 +3932,8 @@ async def main() -> None:
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     ) as bot:
         await bot.delete_webhook(drop_pending_updates=True)
+        if ACTION_LOG_CHAT_ID:
+            asyncio.create_task(forward_actions(bot, ACTION_LOG_CHAT_ID))
         await dp.start_polling(bot)
 
 

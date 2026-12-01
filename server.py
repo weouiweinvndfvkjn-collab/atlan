@@ -86,6 +86,19 @@ def is_admin(tg_id: int | None) -> bool:
     return tg_id is not None and tg_id in admin_ids()
 
 
+def is_blocked(tg_id: int | None) -> bool:
+    if not tg_id:
+        return False
+    try:
+        with db() as conn:
+            row = conn.execute(
+                "SELECT 1 FROM blocked WHERE tg_id = ?", (tg_id,)
+            ).fetchone()
+        return row is not None
+    except sqlite3.Error:
+        return False
+
+
 def init_db() -> None:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     with db() as conn:
@@ -120,6 +133,11 @@ def init_db() -> None:
             "action TEXT NOT NULL, detail TEXT, created_at TEXT NOT NULL)"
         )
         conn.execute("CREATE INDEX IF NOT EXISTS logs_tg ON logs (tg_id)")
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS blocked ("
+            "tg_id INTEGER PRIMARY KEY, username TEXT, reason TEXT, "
+            "created_at TEXT NOT NULL)"
+        )
         for row in conn.execute("SELECT tg_id FROM admins").fetchall():
             ADMIN_IDS.add(int(row["tg_id"]))
 
@@ -489,6 +507,10 @@ class Handler(SimpleHTTPRequestHandler):
             if viewer is None:
                 self.send_json(401, {"ok": False, "error": "unauthorized"})
                 return
+            if is_blocked(viewer):
+                log_action(viewer, "blocked_attempt", "mini_app GET /api/deals")
+                self.send_json(403, {"ok": False, "error": "blocked"})
+                return
             log_action(viewer, "mini_app_deals", "")
             self.send_json(200, list_deals(viewer))
             return
@@ -501,6 +523,10 @@ class Handler(SimpleHTTPRequestHandler):
             viewer = viewer_from(self, query_map, {})
             if viewer is None:
                 self.send_json(401, {"ok": False, "error": "unauthorized"})
+                return
+            if is_blocked(viewer):
+                log_action(viewer, "blocked_attempt", "mini_app GET /api/me")
+                self.send_json(403, {"ok": False, "error": "blocked"})
                 return
             log_action(viewer, "mini_app_open", "profile")
             self.send_json(200, me_payload(viewer, tg_user))
@@ -523,6 +549,10 @@ class Handler(SimpleHTTPRequestHandler):
         viewer = viewer_from(self, query_map, body)
         if viewer is None:
             self.send_json(401, {"ok": False, "error": "unauthorized"})
+            return
+        if is_blocked(viewer):
+            log_action(viewer, "blocked_attempt", f"mini_app POST {path}")
+            self.send_json(403, {"ok": False, "error": "blocked"})
             return
         if path == "/api/deals":
             status, payload = create_deal(viewer, body)
