@@ -138,6 +138,15 @@ def init_db() -> None:
             "tg_id INTEGER PRIMARY KEY, username TEXT, reason TEXT, "
             "created_at TEXT NOT NULL)"
         )
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS balances ("
+            "tg_id INTEGER NOT NULL, currency TEXT NOT NULL, "
+            "amount REAL NOT NULL DEFAULT 0, PRIMARY KEY (tg_id, currency))"
+        )
+        conn.execute(
+            "INSERT OR IGNORE INTO balances (tg_id, currency, amount) "
+            "SELECT tg_id, 'TON', balance FROM users WHERE COALESCE(balance, 0) <> 0"
+        )
         for row in conn.execute("SELECT tg_id FROM admins").fetchall():
             ADMIN_IDS.add(int(row["tg_id"]))
 

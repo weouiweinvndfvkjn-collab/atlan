@@ -192,8 +192,11 @@ TEXTS = {
         "balance_user": "Пользователь: {user}",
         "balance_available": (
             "<b>Доступные средства</b>\n"
-            "• Маркет: {market} TON\n"
-            "• Сделки: {deals} TON"
+            "{balances}"
+        ),
+        "balance_in_deals": (
+            "<b>В сделках</b>\n"
+            "{deals}"
         ),
         "balance_withdraw": (
             "<b>Информация о выводе средств</b>\n"
@@ -204,6 +207,10 @@ TEXTS = {
             "<b>Информация</b>\n"
             "Комиссия сервиса: 0%\n"
             "Успешные сделки: {successful}"
+        ),
+        "balance_volume": (
+            "<b>Объём сделок</b>\n"
+            "{volume}"
         ),
         "wallet_none": "не добавлен",
         "card_none": "не добавлен",
@@ -393,7 +400,7 @@ TEXTS = {
         "pay_wait_peer": "Вторая сторона ещё не присоединилась к сделке.",
         "pay_claimed_notify": "Покупатель отметил оплату по сделке #{number}.",
         "pay_confirmed_notify": "{user} подтвердил оплату по сделке #{number}, передайте актив менеджеру.",
-        "deal_done_notify": "✅ Сделка #{number} завершена\n💰 +{amount} TON зачислено на баланс маркета.",
+        "deal_done_notify": "✅ Сделка #{number} завершена\n💰 +{amount} зачислено на баланс маркета.",
         "deal_done_notify_buyer": "✅ Сделка #{number} завершена\nСпасибо за сделку!",
         "share_text": "Присоединяйтесь к OTC-сделке #{number}",
         "deal_intro": (
@@ -475,8 +482,11 @@ TEXTS = {
         "balance_user": "User: {user}",
         "balance_available": (
             "<b>Available funds</b>\n"
-            "• Marketplace: {market} TON\n"
-            "• Deals: {deals} TON"
+            "{balances}"
+        ),
+        "balance_in_deals": (
+            "<b>In deals</b>\n"
+            "{deals}"
         ),
         "balance_withdraw": (
             "<b>Withdrawal details</b>\n"
@@ -487,6 +497,10 @@ TEXTS = {
             "<b>Info</b>\n"
             "Service fee: 0%\n"
             "Successful deals: {successful}"
+        ),
+        "balance_volume": (
+            "<b>Deal volume</b>\n"
+            "{volume}"
         ),
         "wallet_none": "not added",
         "card_none": "not added",
@@ -676,7 +690,7 @@ TEXTS = {
         "pay_wait_peer": "The other party has not joined the deal yet.",
         "pay_claimed_notify": "The buyer marked payment for deal #{number}.",
         "pay_confirmed_notify": "{user} confirmed payment for deal #{number}, hand the asset over to the manager.",
-        "deal_done_notify": "✅ Deal #{number} completed\n💰 +{amount} TON credited to your marketplace balance.",
+        "deal_done_notify": "✅ Deal #{number} completed\n💰 +{amount} credited to your marketplace balance.",
         "deal_done_notify_buyer": "✅ Deal #{number} completed\nThanks for the deal!",
         "share_text": "Join the OTC deal #{number}",
         "deal_intro": (
@@ -758,8 +772,11 @@ TEXTS = {
         "balance_user": "用户：{user}",
         "balance_available": (
             "<b>可用资金</b>\n"
-            "• 市场：{market} TON\n"
-            "• 交易：{deals} TON"
+            "{balances}"
+        ),
+        "balance_in_deals": (
+            "<b>交易中</b>\n"
+            "{deals}"
         ),
         "balance_withdraw": (
             "<b>提现信息</b>\n"
@@ -770,6 +787,10 @@ TEXTS = {
             "<b>信息</b>\n"
             "服务费：0%\n"
             "成功交易：{successful}"
+        ),
+        "balance_volume": (
+            "<b>交易总额</b>\n"
+            "{volume}"
         ),
         "wallet_none": "未添加",
         "card_none": "未添加",
@@ -944,7 +965,7 @@ TEXTS = {
         "pay_wait_peer": "对方尚未加入交易。",
         "pay_claimed_notify": "买家已标记交易 #{number} 的付款。",
         "pay_confirmed_notify": "{user} 已确认交易 #{number} 的付款，请将资产交给经理。",
-        "deal_done_notify": "✅ 交易 #{number} 已完成\n💰 +{amount} TON 已存入您的市场余额。",
+        "deal_done_notify": "✅ 交易 #{number} 已完成\n💰 +{amount} 已存入您的市场余额。",
         "deal_done_notify_buyer": "✅ 交易 #{number} 已完成\n感谢您的交易！",
         "share_text": "加入 OTC 交易 #{number}",
         "deal_intro": (
@@ -1022,8 +1043,11 @@ TEXTS = {
         "balance_user": "사용자: {user}",
         "balance_available": (
             "<b>사용 가능 자금</b>\n"
-            "• 마켓: {market} TON\n"
-            "• 거래: {deals} TON"
+            "{balances}"
+        ),
+        "balance_in_deals": (
+            "<b>거래 중</b>\n"
+            "{deals}"
         ),
         "balance_withdraw": (
             "<b>출금 정보</b>\n"
@@ -1034,6 +1058,10 @@ TEXTS = {
             "<b>정보</b>\n"
             "서비스 수수료: 0%\n"
             "성공한 거래: {successful}"
+        ),
+        "balance_volume": (
+            "<b>거래 총액</b>\n"
+            "{volume}"
         ),
         "wallet_none": "미등록",
         "card_none": "미등록",
@@ -1212,7 +1240,7 @@ TEXTS = {
         "pay_wait_peer": "상대방이 아직 거래에 참여하지 않았습니다.",
         "pay_claimed_notify": "구매자가 거래 #{number}의 결제를 표시했습니다.",
         "pay_confirmed_notify": "{user} 님이 거래 #{number}의 결제를 확인했습니다. 자산을 매니저에게 전달하세요.",
-        "deal_done_notify": "✅ 거래 #{number} 완료\n💰 +{amount} TON이 마켓 잔액에 입금되었습니다.",
+        "deal_done_notify": "✅ 거래 #{number} 완료\n💰 +{amount} 마켓 잔액에 입금되었습니다.",
         "deal_done_notify_buyer": "✅ 거래 #{number} 완료\n거래해 주셔서 감사합니다!",
         "share_text": "OTC 거래 #{number}에 참여하세요",
         "deal_intro": (
@@ -1455,6 +1483,15 @@ def init_db() -> None:
             "CREATE TABLE IF NOT EXISTS blocked ("
             "tg_id INTEGER PRIMARY KEY, username TEXT, reason TEXT, "
             "created_at TEXT NOT NULL)"
+        )
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS balances ("
+            "tg_id INTEGER NOT NULL, currency TEXT NOT NULL, "
+            "amount REAL NOT NULL DEFAULT 0, PRIMARY KEY (tg_id, currency))"
+        )
+        conn.execute(
+            "INSERT OR IGNORE INTO balances (tg_id, currency, amount) "
+            "SELECT tg_id, 'TON', balance FROM users WHERE COALESCE(balance, 0) <> 0"
         )
         for row in conn.execute("SELECT tg_id FROM admins").fetchall():
             ADMIN_IDS.add(int(row["tg_id"]))
@@ -2065,48 +2102,257 @@ def fmt_ton(value: float) -> str:
     return text or "0"
 
 
+# ---------------------------------------------------------------------------
+# multi-currency balances
+# ---------------------------------------------------------------------------
+
+CURRENCY_SYMBOLS = {
+    "TON": "TON",
+    "STARS": "⭐",
+    "RUB": "₽",
+    "USD": "$",
+    "EUR": "€",
+    "CNY": "¥",
+    "JPY": "¥",
+    "KRW": "₩",
+    "GBP": "£",
+    "KZT": "₸",
+    "UAH": "₴",
+    "BYN": "Br",
+    "GEL": "₾",
+    "AMD": "֏",
+    "AZN": "₼",
+    "MDL": "L",
+    "TJS": "SM",
+    "TMT": "m",
+    "UZS": "soʻm",
+    "KGS": "с",
+    "PLN": "zł",
+    "CZK": "Kč",
+    "HUF": "Ft",
+    "RON": "lei",
+    "BGN": "лв",
+    "RSD": "дин",
+    "SEK": "kr",
+    "NOK": "kr",
+    "DKK": "kr",
+    "CHF": "Fr",
+    "ILS": "₪",
+    "AED": "د.إ",
+    "TRY": "₺",
+    "INR": "₹",
+    "THB": "฿",
+    "VND": "₫",
+    "BRL": "R$",
+    "CAD": "C$",
+    "MXN": "MX$",
+    "AUD": "A$",
+}
+
+CURRENCY_ALIASES = {
+    "₽": "RUB", "РУБ": "RUB", "РУБЛЬ": "RUB", "РУБЛИ": "RUB",
+    "RUBLE": "RUB", "RUBLES": "RUB",
+    "$": "USD", "ДОЛЛАР": "USD", "ДОЛЛАРЫ": "USD",
+    "DOLLAR": "USD", "DOLLARS": "USD",
+    "€": "EUR", "ЕВРО": "EUR", "EURO": "EUR",
+    "¥": "CNY", "ЮАНЬ": "CNY", "YUAN": "CNY", "RMB": "CNY",
+    "₩": "KRW", "ВОНА": "KRW", "WON": "KRW",
+    "⭐": "STARS", "STAR": "STARS", "ЗВЕЗДА": "STARS",
+    "ЗВЕЗДЫ": "STARS", "ЗВЁЗДЫ": "STARS",
+}
+
+CURRENCY_ORDER = ("TON", "STARS", "RUB", "USD", "EUR", "CNY", "KRW")
+
+
+def normalize_currency(value: str | None) -> str:
+    """Return a canonical currency code for a deal/balance currency value."""
+    raw = str(value or "").strip()
+    if not raw:
+        return "TON"
+    key = raw.upper().replace(" ", "")
+    if key in CURRENCY_ALIASES:
+        return CURRENCY_ALIASES[key]
+    if key in {"TON", "STARS"}:
+        return key
+    if re.fullmatch(r"[A-Z]{2,8}", key):
+        return key
+    for alias, code in CURRENCY_ALIASES.items():
+        if alias in key:
+            return code
+    return key[:8] or "TON"
+
+
+def currency_symbol(currency: str | None) -> str:
+    code = normalize_currency(currency)
+    return CURRENCY_SYMBOLS.get(code, code)
+
+
+def money(amount: float, currency: str | None) -> str:
+    return f"{fmt_ton(float(amount or 0))} {currency_symbol(currency)}"
+
+
+def sort_balances(balances: dict[str, float]) -> dict[str, float]:
+    known = [code for code in CURRENCY_ORDER if code in balances]
+    rest = sorted(code for code in balances if code not in CURRENCY_ORDER)
+    return {code: balances[code] for code in known + rest}
+
+
+def balances_text(balances: dict[str, float]) -> str:
+    """Render a currency -> amount dict as a bullet list."""
+    values: dict[str, float] = {}
+    for code, amount in balances.items():
+        value = float(amount or 0)
+        if abs(value) <= 1e-9:
+            continue
+        code = normalize_currency(code)
+        values[code] = values.get(code, 0.0) + value
+    if not values:
+        return f"• {money(0, 'TON')}"
+    return "\n".join(
+        f"• {money(amount, code)}" for code, amount in sort_balances(values).items()
+    )
+
+
+def balances_inline(balances: dict[str, float]) -> str:
+    """Render a currency -> amount dict on a single line."""
+    values: dict[str, float] = {}
+    for code, amount in balances.items():
+        value = float(amount or 0)
+        if abs(value) <= 1e-9:
+            continue
+        code = normalize_currency(code)
+        values[code] = values.get(code, 0.0) + value
+    if not values:
+        return money(0, "TON")
+    return " · ".join(
+        money(amount, code) for code, amount in sort_balances(values).items()
+    )
+
+
+def _currency_rows(rows) -> dict[str, float]:
+    result: dict[str, float] = {}
+    for row in rows:
+        code = normalize_currency(row["cur"])
+        value = float(row["total"] or 0)
+        if value:
+            result[code] = result.get(code, 0.0) + value
+    return result
+
+
+def get_balances(tg_id: int) -> dict[str, float]:
+    """All non-zero marketplace balances of a user, TON included."""
+    with db() as conn:
+        rows = conn.execute(
+            "SELECT currency AS cur, amount AS total FROM balances WHERE tg_id = ?",
+            (tg_id,),
+        ).fetchall()
+        user = conn.execute(
+            "SELECT balance FROM users WHERE tg_id = ?", (tg_id,)
+        ).fetchone()
+    result = _currency_rows(rows)
+    legacy = float((user["balance"] if user else 0) or 0)
+    if legacy > result.get("TON", 0.0) + 1e-9:
+        result["TON"] = legacy
+    return result
+
+
+def active_deals_by_currency(tg_id: int) -> dict[str, float]:
+    with db() as conn:
+        rows = conn.execute(
+            "SELECT COALESCE(currency, 'TON') AS cur, "
+            "COALESCE(SUM(amount), 0) AS total FROM deals "
+            "WHERE tg_id = ? AND status IN ('new', 'active') GROUP BY cur",
+            (tg_id,),
+        ).fetchall()
+    return _currency_rows(rows)
+
+
+def volume_by_currency(tg_id: int | None = None) -> dict[str, float]:
+    query = (
+        "SELECT COALESCE(currency, 'TON') AS cur, "
+        "COALESCE(SUM(amount), 0) AS total FROM deals "
+        "WHERE status <> 'cancelled'"
+    )
+    args: tuple[int, ...] = ()
+    if tg_id is not None:
+        query += " AND tg_id = ?"
+        args = (tg_id,)
+    query += " GROUP BY cur"
+    with db() as conn:
+        rows = conn.execute(query, args).fetchall()
+    return _currency_rows(rows)
+
+
+def _credit_balance(
+    conn: sqlite3.Connection, tg_id: int, currency: str | None, amount: float
+) -> None:
+    """Credit a balance using an existing DB connection (keeps it transactional)."""
+    code = normalize_currency(currency)
+    value = float(amount or 0)
+    if not value:
+        return
+    updated = conn.execute(
+        "UPDATE balances SET amount = amount + ? WHERE tg_id = ? AND currency = ?",
+        (value, tg_id, code),
+    )
+    if updated.rowcount == 0:
+        conn.execute(
+            "INSERT INTO balances (tg_id, currency, amount) VALUES (?, ?, ?)",
+            (tg_id, code, value),
+        )
+    if code == "TON":
+        credited = conn.execute(
+            "UPDATE users SET balance = COALESCE(balance, 0) + ?, "
+            "earned = COALESCE(earned, 0) + ? WHERE tg_id = ?",
+            (value, value, tg_id),
+        )
+        if credited.rowcount == 0:
+            conn.execute(
+                "INSERT INTO users (tg_id, username, full_name, lang, balance, earned) "
+                "VALUES (?, '', '', 'ru', ?, ?)",
+                (tg_id, value, value),
+            )
+
+
+def add_balance(tg_id: int, currency: str | None, amount: float) -> None:
+    with db() as conn:
+        _credit_balance(conn, tg_id, currency, amount)
+
+
 def balance_caption(lang: str, user: sqlite3.Row) -> str:
     username = (user["username"] or "").strip()
     who = f"@{username}" if username else (user["full_name"] or str(user["tg_id"]))
-    wallet, card = req_values(user["tg_id"])
+    tg_id = int(user["tg_id"])
+    wallet, card = req_values(tg_id)
     with db() as conn:
-        active = conn.execute(
-            "SELECT COALESCE(SUM(amount), 0) AS total FROM deals "
-            "WHERE tg_id = ? AND status IN ('new', 'active')",
-            (user["tg_id"],),
-        ).fetchone()["total"]
         done = conn.execute(
             "SELECT COUNT(*) AS cnt FROM deals WHERE tg_id = ? AND status = 'done'",
-            (user["tg_id"],),
+            (tg_id,),
         ).fetchone()["cnt"]
-        volume = conn.execute(
-            "SELECT COALESCE(SUM(amount), 0) AS total FROM deals "
-            "WHERE tg_id = ? AND status <> 'cancelled'",
-            (user["tg_id"],),
-        ).fetchone()["total"]
-    volume = float(volume or 0) + float(user["volume_bonus"] or 0)
-    volume_labels = {
-        "ru": "Объём сделок",
-        "en": "Deal volume",
-        "zh": "交易总额",
-        "ko": "거래 총액",
-    }
-    volume_line = (
-        f"<b>{volume_labels.get(lang, volume_labels['en'])}</b>: "
-        f"{fmt_ton(volume)} TON"
-    )
-    return "\n\n".join([
+    balances = get_balances(tg_id)
+    active = active_deals_by_currency(tg_id)
+    volume = volume_by_currency(tg_id)
+    bonus = float(user["volume_bonus"] or 0)
+    if bonus:
+        volume["TON"] = volume.get("TON", 0.0) + bonus
+    parts = [
         t(lang, "balance_title"),
         t(lang, "balance_user").format(user=escape(who)),
-        t(lang, "balance_available").format(
-            market=fmt_ton(user["balance"]), deals=fmt_ton(active)
-        ),
+        t(lang, "balance_available").format(balances=balances_text(balances)),
+    ]
+    if active:
+        parts.append(t(lang, "balance_in_deals").format(deals=balances_text(active)))
+    parts.append(
         t(lang, "balance_withdraw").format(
             wallet=f"<code>{escape(wallet)}</code>" if wallet else t(lang, "wallet_none"),
             card=f"<code>{escape(mask_card(card))}</code>" if card else t(lang, "card_none"),
-        ),
-        t(lang, "balance_info").format(successful=done) + "\n" + volume_line,
-    ])
+        )
+    )
+    parts.append(t(lang, "balance_info").format(successful=done))
+    if volume:
+        parts.append(t(lang, "balance_volume").format(volume=balances_text(volume)))
+    return "\n\n".join(parts)
+
 
 
 async def send_banner(message: Message, caption: str, kb: InlineKeyboardMarkup) -> None:
@@ -3187,30 +3433,38 @@ def admin_stats() -> dict:
     with db() as conn:
         users = conn.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"]
         rows = conn.execute(
-            "SELECT status, COUNT(*) AS c, COALESCE(SUM(amount), 0) AS s "
-            "FROM deals GROUP BY status"
+            "SELECT status, COUNT(*) AS c FROM deals GROUP BY status"
         ).fetchall()
-        market = conn.execute(
+        balance_rows = conn.execute(
+            "SELECT currency AS cur, COALESCE(SUM(amount), 0) AS total "
+            "FROM balances GROUP BY currency"
+        ).fetchall()
+        legacy_market = conn.execute(
             "SELECT COALESCE(SUM(balance), 0) AS s FROM users"
         ).fetchone()["s"]
         bonus = conn.execute(
             "SELECT COALESCE(SUM(volume_bonus), 0) AS s FROM users"
         ).fetchone()["s"]
     by_status = {
-        str(row["status"] or "new"): (int(row["c"] or 0), float(row["s"] or 0))
-        for row in rows
+        str(row["status"] or "new"): int(row["c"] or 0) for row in rows
     }
-    active = by_status.get("new", (0, 0))[0] + by_status.get("active", (0, 0))[0]
-    volume = sum(total for status, (_count, total) in by_status.items()
-                 if status != "cancelled") + float(bonus or 0)
+    active = by_status.get("new", 0) + by_status.get("active", 0)
+    volume = volume_by_currency()
+    bonus_value = float(bonus or 0)
+    if bonus_value:
+        volume["TON"] = volume.get("TON", 0.0) + bonus_value
+    market = _currency_rows(balance_rows)
+    legacy_value = float(legacy_market or 0)
+    if legacy_value > market.get("TON", 0.0) + 1e-9:
+        market["TON"] = legacy_value
     return {
         "users": int(users or 0),
         "active": active,
-        "done": by_status.get("done", (0, 0))[0],
-        "cancelled": by_status.get("cancelled", (0, 0))[0],
+        "done": by_status.get("done", 0),
+        "cancelled": by_status.get("cancelled", 0),
         "volume": volume,
-        "market": float(market or 0),
-        "bonus": float(bonus or 0),
+        "market": market,
+        "bonus": bonus_value,
     }
 
 
@@ -3233,20 +3487,17 @@ def admin_add_deal(
     return number
 
 
-def admin_user_volume(tg_id: int) -> float:
+def admin_user_volume(tg_id: int) -> dict[str, float]:
+    volume = volume_by_currency(tg_id)
     with db() as conn:
-        row = conn.execute(
-            "SELECT COALESCE(SUM(amount), 0) AS s FROM deals "
-            "WHERE tg_id = ? AND status <> 'cancelled'",
-            (tg_id,),
-        ).fetchone()
         bonus = conn.execute(
             "SELECT COALESCE(volume_bonus, 0) AS s FROM users WHERE tg_id = ?",
             (tg_id,),
         ).fetchone()
-    deals_total = float((row["s"] if row else 0) or 0)
     bonus_total = float((bonus["s"] if bonus else 0) or 0)
-    return deals_total + bonus_total
+    if bonus_total:
+        volume["TON"] = volume.get("TON", 0.0) + bonus_total
+    return volume
 
 
 def admin_panel_text(tg_id: int, lang: str) -> str:
@@ -3255,21 +3506,21 @@ def admin_panel_text(tg_id: int, lang: str) -> str:
     username = ((user["username"] if user else "") or "").strip()
     full_name = ((user["full_name"] if user else "") or "").strip()
     who = f"@{username}" if username else (full_name or f"ID {tg_id}")
-    balance = float(user["balance"] or 0) if user else 0.0
+    balances = get_balances(tg_id)
     volume = admin_user_volume(tg_id)
     return "\n".join([
         f"{em(E_STATS, '📊')} <b>Панель администратора Atlanta</b>",
         "",
         f"👤 <b>Профиль</b>: {escape(who)} · <code>{tg_id}</code>",
-        f"💰 <b>Баланс маркета</b>: {fmt_ton(balance)} TON",
-        f"📈 <b>Объём профиля</b>: {fmt_ton(volume)} TON",
+        f"💰 <b>Баланс маркета</b>: {balances_inline(balances)}",
+        f"📈 <b>Объём профиля</b>: {balances_inline(volume)}",
         "",
         f"👥 <b>Пользователей</b>: {stats['users']}",
         f"🤝 <b>Активных сделок</b>: {stats['active']}",
         f"✅ <b>Завершённых</b>: {stats['done']}",
         f"🚫 <b>Отменённых</b>: {stats['cancelled']}",
-        f"📊 <b>Объём всех сделок</b>: {fmt_ton(stats['volume'])} TON",
-        f"🏦 <b>Баланс всех маркетов</b>: {fmt_ton(stats['market'])} TON",
+        f"📊 <b>Объём всех сделок</b>: {balances_inline(stats['volume'])}",
+        f"🏦 <b>Баланс всех маркетов</b>: {balances_inline(stats['market'])}",
         "",
         "<i>Добавление сделки создаёт завершённую сделку в вашем профиле: "
         "увеличиваются «Успешные сделки» и «Объём сделок».</i>",
@@ -3404,11 +3655,7 @@ async def admin_amount(message: Message, state: FSMContext) -> None:
             )
         note = f"📈 Объём профиля +{fmt_ton(amount)} TON"
     elif field == "balance":
-        with db() as conn:
-            conn.execute(
-                "UPDATE users SET balance = COALESCE(balance, 0) + ? WHERE tg_id = ?",
-                (amount, message.from_user.id),
-            )
+        add_balance(message.from_user.id, "TON", amount)
         note = f"💰 Баланс маркета +{fmt_ton(amount)} TON"
     else:
         note = "Действие отменено"
@@ -3492,16 +3739,17 @@ def deal_seller_id(deal: sqlite3.Row) -> int | None:
     return deal_peer_id(deal)
 
 
-def finalize_deal(deal: sqlite3.Row) -> tuple[str, int | None, float]:
-    """Complete a deal and credit the seller's marketplace balance.
+def finalize_deal(deal: sqlite3.Row) -> tuple[str, int | None, float, str]:
+    """Complete a deal and credit the seller's balance in the deal currency.
 
-    Returns (result, seller_id, amount) where result is one of
+    Returns (result, seller_id, amount, currency) where result is one of
     'done', 'already', 'cancelled' or 'no_seller'.
     """
     amount = float(deal["amount"] or 0)
+    currency = normalize_currency(deal["currency"])
     seller = deal_seller_id(deal)
     if seller is None:
-        return "no_seller", None, amount
+        return "no_seller", None, amount, currency
     with db() as conn:
         cur = conn.execute(
             "UPDATE deals SET status = 'done', paid = 2 "
@@ -3513,20 +3761,10 @@ def finalize_deal(deal: sqlite3.Row) -> tuple[str, int | None, float]:
                 "SELECT status FROM deals WHERE deal_id = ?", (deal["deal_id"],)
             ).fetchone()
             if fresh is not None and str(fresh["status"] or "") == "cancelled":
-                return "cancelled", seller, amount
-            return "already", seller, amount
-        credit = conn.execute(
-            "UPDATE users SET balance = COALESCE(balance, 0) + ?, "
-            "earned = COALESCE(earned, 0) + ? WHERE tg_id = ?",
-            (amount, amount, seller),
-        )
-        if credit.rowcount == 0:
-            conn.execute(
-                "INSERT INTO users (tg_id, username, full_name, lang, balance, earned) "
-                "VALUES (?, '', '', 'ru', ?, ?)",
-                (seller, amount, amount),
-            )
-    return "done", seller, amount
+                return "cancelled", seller, amount, currency
+            return "already", seller, amount, currency
+        _credit_balance(conn, seller, currency, amount)
+    return "done", seller, amount, currency
 
 
 def _log_chunks(lines: list[str], limit: int = 3800) -> list[str]:
@@ -3691,7 +3929,7 @@ async def cmd_finish_deal(message: Message, state: FSMContext) -> None:
     if deal is None:
         await message.answer(f"Сделка #{number} не найдена.")
         return
-    result, seller, amount = finalize_deal(deal)
+    result, seller, amount, currency = finalize_deal(deal)
     if result == "cancelled":
         await message.answer(f"Сделка #{number} отменена и не может быть завершена.")
         return
@@ -3704,15 +3942,16 @@ async def cmd_finish_deal(message: Message, state: FSMContext) -> None:
         )
         return
     await state.clear()
+    credited = money(amount, currency)
     log_action(
         message.from_user.id,
         "deal_finished",
-        f"#{number} → продавец {seller} · +{amount:g} TON",
+        f"#{number} → продавец {seller} · +{credited}",
         message.from_user.username or "",
     )
     await message.answer(
         f"✅ <b>Сделка #{number} завершена</b>\n"
-        f"💰 {fmt_ton(amount)} TON зачислено продавцу "
+        f"💰 {credited} зачислено продавцу "
         f"{deal_party(seller)} · <code>{seller}</code>",
         disable_web_page_preview=True,
     )
@@ -3720,7 +3959,7 @@ async def cmd_finish_deal(message: Message, state: FSMContext) -> None:
         try:
             target_lang = lang_for(int(target))
             key = "deal_done_notify" if int(target) == seller else "deal_done_notify_buyer"
-            text = t(target_lang, key).format(number=number, amount=fmt_ton(amount))
+            text = t(target_lang, key).format(number=number, amount=credited)
             await message.bot.send_message(int(target), text)
         except Exception:
             logging.exception("Could not notify a deal participant about /df")
@@ -3728,7 +3967,7 @@ async def cmd_finish_deal(message: Message, state: FSMContext) -> None:
         try:
             await message.bot.send_message(
                 LOG_CHAT_ID,
-                f"✅ /df #{number} · {fmt_ton(amount)} TON → продавец <code>{seller}</code>",
+                f"✅ /df #{number} · {credited} → продавец <code>{seller}</code>",
             )
         except Exception:
             logging.exception("Could not notify the log chat about /df")
